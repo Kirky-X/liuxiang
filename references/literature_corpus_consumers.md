@@ -2,7 +2,7 @@
 
 **Status**: Released in v3.6.5 (both Phase 1 consumers wired)
 **Applies to**: any agent in this repo that reads `literature_corpus[]` from a Material Passport
-**Authoritative spec**: [`docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md`](../../docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md)
+**Authoritative spec**: `docs/design/2026-04-26-ars-v3.6.5-consumer-integration-design.md`（上游参考，未随本技能安装）
 
 ## What this document covers
 
@@ -142,7 +142,7 @@ F4a/b/c are mutually exclusive by trigger. F4d applies only when zero entries de
 **Status**: Wired in v3.6.5
 **Skill**: deep-research
 **Phase**: 1 (literature search and curation)
-**Agent file**: [`deep-research/agents/bibliography_agent.md`](../../deep-research/agents/bibliography_agent.md)
+**Agent file**: `deep-research/agents/bibliography_agent.md`（上游参考，未随本技能安装）
 
 The deep-research bibliography agent applies the corpus-first flow during its systematic literature search. The PRE-SCREENED block sits inside the Search Strategy section of its Annotated Bibliography output (per the agent's existing Output Format), preceding the existing DATABASES / Inclusion-Exclusion / RESULTS structure.
 

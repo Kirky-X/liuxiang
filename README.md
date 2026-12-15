@@ -35,7 +35,7 @@ cp -r /path/to/liuxiang ~/.zcode/skills/liuxiang
 npx skills add Kirky-X/liuxiang --agent claude-code -y
 ```
 
-依赖：Python 3.8+ 与 `requests defusedxml beautifulsoup4 lxml pdfminer.six pymupdf`（`pip install` 即可，搜索类 API 免费、无需 Key）；`pypandoc-binary`（Pandoc）为 LaTeX 无损路径的可选依赖。
+依赖：Python 3.11+ 与 `requests defusedxml beautifulsoup4 lxml pdfminer.six pymupdf`（`pip install` 即可，多数检索源无需密钥；CORE 需要 API Key）；`pypandoc-binary`（Pandoc）为 LaTeX 无损路径的可选依赖。
 
 ## 🚀 快速开始
 

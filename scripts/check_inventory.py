@@ -81,13 +81,6 @@ LIST_CHECKS = [
     ("search_sources", "README_EN.md", r"\d+ sources: ([^;|]+)", 1, "README_EN.md 内联检索源清单"),
 ]
 
-MODE_SHORT_ALIASES = {
-    "outline": "outline-only",
-    "abstract": "abstract-only",
-    "revision": "revision",
-}
-
-
 def _read(root: str, rel: str) -> str:
     path = os.path.join(root, rel)
     if not os.path.isfile(path):
@@ -177,24 +170,12 @@ def check_numeric(claims_text: str, pattern: str, expected: int, where: str, err
     return len(hits)
 
 
-def normalize_mode_name(name: str) -> str:
-    return MODE_SHORT_ALIASES.get(name.strip(), name.strip())
-
-
 def check_mode_list(inline: str, expected_modes: list, where: str, errors: list) -> None:
-    listed = [normalize_mode_name(x) for x in inline.split("/") if x.strip()]
-    expected_set = set(expected_modes)
-    listed_set = set(listed)
-    missing = expected_set - listed_set
-    extra = listed_set - expected_set
-    # 前缀容忍：SKILL.md 内联表用缩写（outline-only→outline）
-    unresolved_extra = []
-    for name in extra:
-        if not any(m.startswith(name) or name.startswith(m) for m in expected_set):
-            unresolved_extra.append(name)
-    if missing or unresolved_extra:
-        errors.append(f"{where}: 内联清单与模式表不一致——缺 {sorted(missing)}，多 {sorted(unresolved_extra)}（磁盘模式表：{sorted(expected_set)}）")
-
+    listed = [x.strip() for x in inline.split("/") if x.strip()]
+    expected_set, listed_set = set(expected_modes), set(listed)
+    missing, extra = expected_set - listed_set, listed_set - expected_set
+    if missing or extra or len(listed) != len(listed_set):
+        errors.append(f"{where}: 模式名必须使用正式名称且不得重复——缺 {sorted(missing)}，多 {sorted(extra)}")
 
 def check_source_list(inline: str, expected_sources: list, where: str, errors: list) -> None:
     names = [x.strip() for x in re.split(r"[/；;]", inline) if x.strip()]
@@ -218,9 +199,28 @@ def check_source_list(inline: str, expected_sources: list, where: str, errors: l
         errors.append(f"{where}: 清单列出 {len(names)} 个源，磁盘实数 {len(expected_sources)}")
 
 
+def check_relative_links(root: str) -> list:
+    """Validate packaged-only ./ and ../ Markdown links, including secondary refs."""
+    from pathlib import Path
+    from urllib.parse import unquote
+
+    base = Path(root).resolve()
+    links = re.compile(r"\]\((\.{1,2}/[^)\s#]+)(?:#[^)]*)?\)")
+    errors = []
+    for doc in sorted(base.rglob("*.md")):
+        if any(part.startswith(".") for part in doc.relative_to(base).parts):
+            continue
+        for lineno, line in enumerate(doc.read_text(encoding="utf-8").splitlines(), 1):
+            for target in links.findall(line):
+                dest = (doc.parent / unquote(target)).resolve()
+                if not dest.is_relative_to(base) or not dest.exists():
+                    errors.append(f"{doc.relative_to(base)}:{lineno}: 资料链接不在安装包或不存在：{target}")
+    return errors
+
+
 def run_checks(root: str) -> dict:
     truth = derive_truth(root)
-    errors, hits = [], []
+    errors, hits = check_relative_links(root), []
 
     for key, targets, desc in NUMERIC_CHECKS:
         expected = truth.get(key)

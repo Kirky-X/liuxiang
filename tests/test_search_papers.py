@@ -276,6 +276,30 @@ class TestSearchDblp(unittest.TestCase):
 
 
 class TestRunSearchAutoDegrades(unittest.TestCase):
+    def test_every_attempt_failed_distinct_from_empty(self):
+        from unittest.mock import patch
+        queries = {"a": ("A", lambda *_: (_ for _ in ()).throw(RuntimeError("private-key")))}
+        audit = {}
+        with patch.object(sp, "_providers", return_value=queries):
+            with self.assertRaises(sp.SearchUnavailable):
+                sp.run_search("question", 2, "topic", "a", audit)
+        self.assertEqual(audit["status"], "unavailable")
+        self.assertEqual(audit["providers"], [{"source": "a", "status": "error", "error_type": "RuntimeError"}])
+        self.assertNotIn("private-key", str(audit))
+
+    def test_partial_and_successfully_empty(self):
+        from unittest.mock import patch
+        def unavailable(*_):
+            raise RuntimeError("offline")
+        for second, status in ((unavailable, "partial"), (lambda *_: [], "completed")):
+            sources = {"semanticscholar": ("S2", lambda *_: []),
+                       "openalex": ("OpenAlex", second), "arxiv": ("arXiv", lambda *_: [])}
+            audit = {}
+            with patch.object(sp, "_providers", return_value=sources):
+                self.assertEqual(sp.run_search("q", 2, "topic", "auto", audit), [])
+            self.assertEqual(audit["status"], status)
+            self.assertEqual(audit["returned_records"], 0)
+
     def test_auto_skips_failing_source(self):
         with mock.patch.object(
             sp, "search_semantic_scholar",

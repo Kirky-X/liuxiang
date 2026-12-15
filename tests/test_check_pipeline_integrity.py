@@ -266,6 +266,35 @@ class TestFailureModes(unittest.TestCase):
             os.unlink(path)
         self.assertTrue(result["pass"], result["errors"])
 
+    def test_duplicate_section_cannot_override_suspected(self):
+        path = write_tmp(self.FULL_CLEAR.replace("**判定**: CLEAR", "**判定**: SUSPECTED", 1) + "\nM1: CLEAR")
+        try:
+            result = cpi.check_failure_modes(path, "2.5")
+        finally:
+            os.unlink(path)
+        self.assertFalse(result["pass"])
+        self.assertEqual(result["stats"]["verdicts"]["M1"], "SUSPECTED")
+
+    def test_prose_and_fenced_examples_do_not_pass(self):
+        text = self.FULL_CLEAR.replace("**判定**: CLEAR",
+            "Possible status is CLEAR, but evidence is SUSPECTED.\n```md\nVerdict: CLEAR\n```", 1)
+        path = write_tmp(text)
+        try:
+            result = cpi.check_failure_modes(path, "2.5")
+        finally:
+            os.unlink(path)
+        self.assertFalse(result["pass"])
+        self.assertNotIn("M1", result["stats"]["verdicts"])
+
+    def test_two_explicit_verdicts_fail(self):
+        path = write_tmp(self.FULL_CLEAR.replace("**判定**: CLEAR", "**判定**: CLEAR\nVerdict: SUSPECTED", 1))
+        try:
+            result = cpi.check_failure_modes(path, "4.5")
+        finally:
+            os.unlink(path)
+        self.assertFalse(result["pass"])
+        self.assertTrue(any("重复判定" in x for x in result["errors"]))
+
     def test_mode_wording_also_accepted(self):
         text = "\n".join(f"Mode {n}: CLEAR" for n in range(1, 8))
         path = write_tmp(text)

@@ -224,39 +224,62 @@ def check_rr_matrix(path: str) -> dict:
 # ---------------------------------------------------------------------------
 # failure-modes（references/ai_research_failure_modes.md）
 # ---------------------------------------------------------------------------
-MODE_HEADER_RE = re.compile(r"^\s*(?:#+\s*)?(?:\*\*)?(?:M([1-7])|Mode\s*([1-7]))\b", re.IGNORECASE)
-# 判定词全大写且有 \b 边界、大小写敏感：正文小写的 "unclear"/"clearly" 不得误判为判定词
-# （fail-open 漏洞：无边界 + IGNORECASE 时 "unclear" 会被读成 CLEAR，静默放行阻断门）
-VERDICT_RE = re.compile(r"\b(CLEAR|SUSPECTED|INSUFFICIENT\s+EVIDENCE|OVERRIDDEN[（(][^（()）]{10,}[)）])")
+MODE_HEADER_RE = re.compile(
+    r"^ {0,3}(?:#{1,6}\s+)?(?:\*\*)?(?:M([1-7])|Mode\s*([1-7]))"
+    r"(?:\*\*)?\s*(?:(?:[:：—-])\s*(.*)|$)", re.IGNORECASE)
+VERDICT_RE = re.compile(
+    r"(?:CLEAR|SUSPECTED|INSUFFICIENT\s+EVIDENCE|"
+    r"OVERRIDDEN[（(][^（()）]{10,}[)）])")
+FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+VERDICT_LABEL_RE = re.compile(r"^(?:\*\*)?(?:Verdict|判定)(?:\*\*)?\s*[:：]\s*", re.IGNORECASE)
+
+
+def _explicit_verdict(line: str):
+    value = VERDICT_LABEL_RE.sub("", line.strip()).strip()
+    if value.startswith("**") and value.endswith("**"):
+        value = value[2:-2].strip()
+    return value if VERDICT_RE.fullmatch(value) else None
 
 
 def check_failure_modes(path: str, stage: str) -> dict:
-    """按行扫描：Mode 标题行开启一个 mode 段，段内首个判定词即该 mode 的判定。
-
-    兼容两种书写：「M1: CLEAR」单行式与「### Mode 1: …」标题 + 后续独立判定行
-    （ai_research_failure_modes.md 的实际格式）。段内找不到判定词 = 该 mode 缺判定。
-    """
-    text = _read(path)
+    """Only full verdict lines count; repeated sections/verdicts fail closed."""
     verdicts: dict = {}
+    seen = set()
     current = None
-    for line in text.split("\n"):
-        header = MODE_HEADER_RE.match(line)
+    fence = None
+    errors, warnings = [], []
+
+    def record(mode, value, lineno):
+        if mode in verdicts:
+            errors.append(f"第 {lineno} 行：M{mode} 重复判定")
+        else:
+            verdicts[mode] = _normalize_verdict(value, stage)
+
+    for lineno, line in enumerate(_read(path).splitlines(), 1):
+        marker = FENCE_RE.match(line)
+        if fence:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+            continue
+        header = MODE_HEADER_RE.fullmatch(line)
         if header:
             current = int(header.group(1) or header.group(2))
-            # 标题行内联判定的场景（M1: CLEAR）
-            inline = VERDICT_RE.search(line[len(header.group(0)):])
-            if inline:
-                verdicts[current] = _normalize_verdict(inline.group(1), stage)
-                current = None
+            if current in seen:
+                errors.append(f"第 {lineno} 行：M{current} 重复小节")
+            seen.add(current)
+            value = _explicit_verdict(header.group(3) or "")
+            if value:
+                record(current, value, lineno)
             continue
-        if current is None:
-            continue
-        m = VERDICT_RE.search(line)
-        if m:
-            verdicts[current] = _normalize_verdict(m.group(1), stage)
+        if line.lstrip().startswith("#"):
             current = None
-
-    errors, warnings = [], []
+            continue
+        value = _explicit_verdict(line)
+        if current is not None and value:
+            record(current, value, lineno)
     missing = [n for n in range(1, 8) if n not in verdicts]
     if missing:
         ids = ", ".join(f"M{n}" for n in missing)

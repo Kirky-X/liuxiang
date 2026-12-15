@@ -1,5 +1,7 @@
 # AI Research Failure Mode Checklist
 
+独立门禁报告中，每个 M1–M7 必须有且仅有一条完整判定，例如 `M1: CLEAR`，或在 `### Mode 1: ...` 下另起 `**判定**: CLEAR` 行。不要用正文提及的状态词代替判定；不要重复小节。
+
 **Status**: v3.2
 **Parent skill**: `academic-pipeline`
 **Used at**: Stage 2.5 INTEGRITY (blocking), Stage 4.5 FINAL INTEGRITY (blocking), Stage 6 PROCESS SUMMARY (reporting only)

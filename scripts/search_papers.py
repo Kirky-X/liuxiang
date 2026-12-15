@@ -36,6 +36,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone
 
 import defusedxml.ElementTree as defused_ET
 import requests
@@ -675,82 +676,67 @@ def _result_richness(p: dict) -> int:
     return score
 
 
-def run_search(query: str, limit: int, mode: str, source: str):
-    # multi: 多平台聚合查询，结果合并去重（被多平台收录的排前）
-    if source == "multi":
-        return _run_multi_search(query, limit, mode)
-
-    # 单源直接走
-    if source == "arxiv":
-        return search_arxiv(query, limit, mode)
-    if source == "semanticscholar":
-        return search_semantic_scholar(query, limit, mode)
-    if source == "openalex":
-        return search_openalex(query, limit, mode)
-    if source == "crossref":
-        return search_crossref(query, limit, mode)
-    if source == "pubmed":
-        return search_pubmed(query, limit, mode)
-    if source == "dblp":
-        return search_dblp(query, limit, mode)
-    if source == "europmc":
-        return search_europmc(query, limit, mode)
-    if source == "core":
-        return search_core(query, limit, mode)
-    if source == "openaire":
-        return search_openaire(query, limit, mode)
-
-    # auto: 多源串联，首个返回非空结果的源即用，避免单一平台限流/无数据阻断
-    # 优先级：Semantic Scholar（覆盖广）→ OpenAlex（含 OA PDF）→ arXiv（预印本，纯预印本话题命中率高）
-    for src_name, src_fn in [
-        ("Semantic Scholar", search_semantic_scholar),
-        ("OpenAlex", search_openalex),
-        ("arXiv", search_arxiv),
-    ]:
-        try:
-            results = src_fn(query, limit, mode)
-            if results:
-                return results
-            print(f"[提示] {src_name} 没有搜到结果，尝试下一个源...", file=sys.stderr)
-        except Exception as e:
-            print(f"[提示] {src_name} 搜索失败（{e}），尝试下一个源...", file=sys.stderr)
-    return []
+class SearchUnavailable(RuntimeError):
+    """No provider completed successfully; cannot conclude zero hits."""
 
 
-def _run_multi_search(query: str, limit: int, mode: str):
-    """多平台聚合搜索：串行查多个源，合并去重，被多平台收录的排前。
-
-    串行而非并发——避免 S2/OpenAlex 等被并发请求触发限流（429）。各源各自重试，
-    单个源失败不影响其他源。每源各取 limit 篇，去重后可能远超 limit，覆盖面最广。
-    """
-    sources = {
-        "openalex": ("OpenAlex", search_openalex),
-        "crossref": ("Crossref", search_crossref),
-        "arxiv": ("arXiv", search_arxiv),
-        "dblp": ("DBLP", search_dblp),
-        "europmc": ("Europe PMC", search_europmc),
-        "openaire": ("OpenAIRE", search_openaire),
+def _providers():
+    return {
+        "semanticscholar": ("Semantic Scholar", search_semantic_scholar),
+        "openalex": ("OpenAlex", search_openalex), "crossref": ("Crossref", search_crossref),
+        "pubmed": ("PubMed", search_pubmed), "arxiv": ("arXiv", search_arxiv),
+        "dblp": ("DBLP", search_dblp), "europmc": ("Europe PMC", search_europmc),
+        "core": ("CORE", search_core), "openaire": ("OpenAIRE", search_openaire),
     }
-    # CORE 需 API Key，有 Key 时才加入聚合
-    if CORE_API_KEY:
-        sources["core"] = ("CORE", search_core)
-    per_source: dict = {}
-    ok_sources = []
-    for key, (name, fn) in sources.items():
+
+
+def run_search(query: str, limit: int, mode: str, source: str, audit: dict | None = None):
+    providers = _providers()
+    if source == "auto":
+        keys = ["semanticscholar", "openalex", "arxiv"]
+    elif source == "multi":
+        keys = ["openalex", "crossref", "arxiv", "dblp", "europmc", "openaire"]
+        if CORE_API_KEY:
+            keys.append("core")
+    else:
+        keys = [source]
+    attempts, per_source = [], {}
+    if audit is not None:
+        audit.update({"query": query, "mode": mode, "source_policy": source, "limit": limit,
+                      "searched_at_utc": datetime.now(timezone.utc).isoformat(), "providers": attempts,
+                      "dedup_method": "identifier priority then normalized title" if source == "multi" else None,
+                      "returned_records": 0})
+    for key in keys:
+        name, search = providers[key]
         try:
-            results = fn(query, limit, mode)
-            if results:
-                per_source[key] = results
-                ok_sources.append(name)
-            else:
-                print(f"[提示] {name} 无结果", file=sys.stderr)
-        except Exception as e:
-            print(f"[提示] {name} 失败（{e}）", file=sys.stderr)
+            records = search(query, limit, mode)
+        except Exception as exc:
+            attempts.append({"source": key, "status": "error", "error_type": type(exc).__name__})
+            print(f"[提示] {name} 检索失败 ({type(exc).__name__})", file=sys.stderr)
+            continue
+        attempts.append({"source": key, "status": "success", "retrieved_records": len(records)})
+        per_source[key] = records
+        if source != "multi" and records:
+            break
+
     if not per_source:
-        return []
-    total = sum(len(v) for v in per_source.values())
-    print(f"[聚合] 成功查询 {', '.join(ok_sources)}，共取到 {total} 条，去重中...", file=sys.stderr)
-    return _merge_results(per_source, limit)
+        if audit is not None:
+            audit["status"] = "unavailable"
+        raise SearchUnavailable("所有尝试的文献源均未成功，不能判断是否有相关论文")
+
+    errors = any(x["status"] == "error" for x in attempts)
+    if source == "multi":
+        distinct = _merge_results(per_source, limit=0)
+        merged = distinct[:limit] if limit else distinct
+    else:
+        distinct = merged = next((r for r in per_source.values() if r), [])
+    if audit is not None:
+        audit.update({"status": "partial" if errors else "completed",
+                      "retrieved_records": sum(map(len, per_source.values())),
+                      "records_after_merge": len(distinct), "returned_records": len(merged)})
+    if errors:
+        print("[提示] 部分文献源未完成，本次结果不代表完整覆盖。", file=sys.stderr)
+    return merged
 
 
 def format_human(results):
@@ -795,6 +781,7 @@ def main():
     ap.add_argument("--mode", choices=["topic", "title"], default="topic", help="搜索模式：topic=主题关键词，title=论文标题")
     ap.add_argument("--source", choices=["auto", "multi", "semanticscholar", "openalex", "crossref", "pubmed", "arxiv", "dblp", "europmc", "core", "openaire"], default="auto", help="搜索源：auto=依次降级(S2→OpenAlex→arXiv)；multi=多平台聚合去重(覆盖最广)；也可单指定 openalex/crossref/pubmed/arxiv/semanticscholar/dblp/europmc/core/openaire")
     ap.add_argument("--limit", type=int, default=20, help="返回结果数量，默认 20（multi 模式下去重后可能不足此数，取决于多源重叠程度）")
+    ap.add_argument("--search-log", help="另写 JSON 检索记录；不覆盖既有文件")
     ap.add_argument("--json", action="store_true", help="以 JSON 格式输出（供程序处理），默认人类可读格式")
     args = ap.parse_args()
 
@@ -802,10 +789,22 @@ def main():
         print("错误: --limit 必须是正整数", file=sys.stderr)
         sys.exit(1)
 
+    audit = {} if args.search_log else None
+    failure = None
+    error = None
     try:
-        results = run_search(args.query, args.limit, args.mode, args.source)
-    except Exception as e:
-        print(f"错误: 搜索失败 — {e}", file=sys.stderr)
+        if args.search_log:
+            failure = open(args.search_log, "x", encoding="utf-8")
+        results = run_search(args.query, args.limit, args.mode, args.source, audit=audit)
+    except (OSError, SearchUnavailable) as exc:
+        error = str(exc)
+    finally:
+        if failure:
+            with failure:
+                json.dump(audit, failure, ensure_ascii=False, indent=2)
+                failure.write("\n")
+    if error:
+        print(f"错误: 搜索失败 — {error}", file=sys.stderr)
         sys.exit(1)
 
     if args.json:

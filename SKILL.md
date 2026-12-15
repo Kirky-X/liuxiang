@@ -15,7 +15,7 @@ metadata:
 | 模块 | 功能 | 实现 | 流程文档 |
 | ---- | ---- | ---- | -------- |
 | **search**（默认） | 论文搜索与下载转 Markdown | 脚本驱动（Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE 多源 + ChinaXiv 下载 + OpenCitations 引用图谱） | [`reference/search.md`](reference/search.md) |
-| **paper** | 12-agent 论文写作（full/plan/outline/revision/revision-coach/abstract/lit-review/format-convert/citation-check/disclosure/rebuttal-audit） | 多 agent | [`reference/paper.md`](reference/paper.md) |
+| **paper** | 12-agent 论文写作（full/plan/outline-only/revision/revision-coach/abstract-only/lit-review/format-convert/citation-check/disclosure/rebuttal-audit） | 多 agent | [`reference/paper.md`](reference/paper.md) |
 | **reviewer** | 7-agent 多视角同行评审（full/re-review/quick/methodology-focus/guided/calibration，full 可选检索增强） | 多 agent | [`reference/reviewer.md`](reference/reviewer.md) |
 | **pipeline** | 端到端 10 阶段流水线编排（研究→写作→诚信审查→评审→修订→定稿，脚本化阶段门禁 + passport 续跑） | orchestrator 调度 paper/reviewer | [`reference/pipeline.md`](reference/pipeline.md) |
 
@@ -23,7 +23,8 @@ metadata:
 
 解析 `$ARGUMENTS[0]`：
 
-- **`search`（或缺失/无效）** → 默认走论文搜索下载，读 [`reference/search.md`](reference/search.md) 执行。
+- **`search`（或在有明确检索意图时省略模块）** → 读 [`reference/search.md`](reference/search.md)。只要求搜索时不自动下载全文。
+- **未知显式模块名** → 提示有效名称，不把拼写错误当成检索请求。
 - **`paper`** → 读 [`reference/paper.md`](reference/paper.md)，`$ARGUMENTS[1]` 作模式（默认 `full`），执行写作。
 - **`reviewer`** → 读 [`reference/reviewer.md`](reference/reviewer.md)，`$ARGUMENTS[1]` 作模式（默认 `full`），执行评审。
 - **`pipeline`（或 `full`）** → 读 [`reference/pipeline.md`](reference/pipeline.md)，执行 10 阶段流水线，orchestrator 在各阶段内部调度 paper/reviewer 模块。
@@ -42,6 +43,8 @@ search (检索下载原始论文) → paper (写作) → integrity 审查 → re
 ---
 
 ## search 模块速览（4 条核心命令）
+
+脚本需要 Python 3.11+。机器上的 `python3` 若较旧，请选择已有的 3.11+ 解释器或使用隔离虚拟环境，不改系统 Python。
 
 详细用法（数据源选择、标识符类型、备用转换器、已知局限、handoff 格式）**Read [`reference/search.md`](reference/search.md)**。
 

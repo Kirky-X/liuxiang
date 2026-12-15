@@ -56,12 +56,12 @@ def build_fixture(tmp: str, *, paper_modes=10, claimed_modes=10, sources=("opena
     open(os.path.join(tmp, "scripts", "search_papers.py"), "w", encoding="utf-8").write(
         f'ap.add_argument("--source", choices=[{choices}], default="auto")\n')
 
-    mode_list = " / ".join(_SHORT.get(m, m) for m in list(_MODE_NAMES)[:paper_modes])
+    mode_list = " / ".join(m for m in list(_MODE_NAMES)[:paper_modes])
     src_list = " / ".join(_SRC_DISPLAY.get(s, s) for s in sources)
     open(os.path.join(tmp, "SKILL.md"), "w", encoding="utf-8").write(
         f"12-agent 论文写作，{claimed_modes} 模式，6 论文类型，5 引用格式。\n"
         f"7-agent 多视角同行评审，6 模式。\n端到端 10 阶段流水线。\n"
-        f"论文写作（{'/'.join(_SHORT.get(m, m) for m in list(_MODE_NAMES)[:paper_modes])}）\n"
+        f"论文写作（{'/'.join(m for m in list(_MODE_NAMES)[:paper_modes])}）\n"
         f"脚本驱动（{src_list} 多源）\n")
     open(os.path.join(tmp, "README.md"), "w", encoding="utf-8").write(
         f"| search | x | {len(sources)} 个数据源：{src_list} |\n"
@@ -79,7 +79,6 @@ def build_fixture(tmp: str, *, paper_modes=10, claimed_modes=10, sources=("opena
 _MODE_NAMES = ["full", "outline-only", "revision", "abstract-only", "lit-review",
                "format-convert", "citation-check", "plan", "revision-coach", "disclosure"]
 _REVIEWER_MODES = ["full", "re-review", "quick", "methodology-focus", "guided", "calibration"]
-_SHORT = {"outline-only": "outline", "abstract-only": "abstract"}
 _SRC_DISPLAY = {"openalex": "OpenAlex", "crossref": "Crossref", "semanticscholar": "Semantic Scholar"}
 
 
@@ -101,6 +100,26 @@ class TestInventoryEngine(unittest.TestCase):
         self.assertEqual(result["truth"]["pipeline_stages"], 10)
         self.assertEqual(result["truth"]["paper_types"], 6)
         self.assertEqual(result["truth"]["citation_formats"], 5)
+
+    def test_mode_aliases_are_not_canonical_names(self):
+        root = self.make_root()
+        path = os.path.join(root, "SKILL.md")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read().replace("outline-only", "outline")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        result = ci.run_checks(root)
+        self.assertFalse(result["pass"])
+        self.assertTrue(any("outline-only" in error for error in result["errors"]))
+
+    def test_relative_links_cannot_escape_install_root(self):
+        root = self.make_root()
+        note = os.path.join(root, "references", "notes.md")
+        with open(note, "w", encoding="utf-8") as handle:
+            handle.write("[valid](../SKILL.md) [escape](../../other.md) [missing](./gone.md)")
+        errors = ci.run_checks(root)["errors"]
+        self.assertEqual(len(errors), 2)
+        self.assertFalse(any("valid" in error for error in errors))
 
     def test_claim_drift_detected(self):
         root = self.make_root(claimed_modes=9)

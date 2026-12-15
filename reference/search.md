@@ -71,7 +71,7 @@ python scripts/download_paper.py "<标识符>" -o output.md
 
 ```bash
 # 1. 先拉取 arXiv HTML 版本（LaTeXML 结构化页面，公式以 LaTeX 源码保存）
-python3 -c "import httpx; open('paper.html','wb').write(httpx.get('https://arxiv.org/html/<paper_id>v1', follow_redirects=True).content)"
+python3 -c "import requests; r = requests.get('https://arxiv.org/html/<paper_id>v1', timeout=30); r.raise_for_status(); open('paper.html','wb').write(r.content)"
 
 # 2. HTML → Markdown（从 <annotation encoding="application/x-tex"> 提取 LaTeX，公式保留为 $...$ / $$...$$）
 python3 scripts/html2md.py paper.html <paper_id> --output paper.md
@@ -84,7 +84,7 @@ python3 scripts/pdf2md.py paper.pdf <paper_id> --output paper.md
 - **`scripts/pdf2md.py`**：多后端 PDF→Markdown 链（优先级：pandoc → pymupdf → pdfminer.six → pdftotext → 原始文本），含章节推断启发式（识别 "Abstract"/"Introduction"/"1." 等标题模式）。pymupdf 路径会同时提取嵌入图片到 `images/` 目录。纯文本保底会丢失公式和图片，仅作最后手段。
 - **何时用这些备用转换器**：主路径 `download_paper.py` 已能处理绝大多数情况；仅当 (a) Pandoc 未安装且想保留公式 → 用 `html2md.py`；(b) 想手动控制转换过程或调试输出质量 → 单独调用。
 
-依赖：`pip install httpx beautifulsoup4 lxml pdfminer.six pymupdf`（pandoc / pdftotext 为可选系统命令）。
+依赖：`pip install requests beautifulsoup4 lxml pdfminer.six pymupdf`（pandoc / pdftotext 为可选系统命令）。
 
 ### 接口三：本地 PDF 转 Markdown
 
@@ -135,6 +135,16 @@ python scripts/citation_graph.py https://doi.org/10.1145/x --json           # �
 
 ---
 
+## 可复查的检索记录
+
+```bash
+python3 scripts/search_papers.py "<查询>" --source multi --limit 20 --json --search-log search-run.json
+```
+
+`--search-log` 单独保存 UTC 时间、原始查询、模式、来源策略、各实际尝试来源的成功/失败与返回数量、合并和截断后的条数。失败记录只保留异常类别，不记录密钥、完整请求 URL 或响应。结果 JSON 仍是列表；所有来源不可用时非零退出，部分失败时日志标 `partial`，不能当成完整覆盖。日志所含查询词可能是未公开研究信息，分享前先检查。
+
+系统综述还须另记各平台实际执行的完整检索式、日期/语言限制、补充来源、检索范围、去重与筛选规则、全文取得状态。自动日志只覆盖这次脚本运行，不等于符合完整 [PRISMA-S](https://doi.org/10.1186/s13643-020-01542-z)；被多个数据源收录也不代表多份独立证据。不同报道称同一项研究时另行关联，不把论文条数当作独立研究数（[Cochrane Handbook §4.6.1](https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-04)）。
+
 ## 与其他模块的衔接（handoff 格式）
 
 search 模块的产物（Markdown 全文列表）是 paper 模块 Phase 1 `literature_strategist_agent` 与 pipeline 模块 Stage 1 的输入语料。最小交接格式：一个文献清单文件（Markdown），每篇一个条目，固定字段为**标题 / 来源（venue+标识符）/ 本地路径**：
@@ -144,9 +154,10 @@ search 模块的产物（Markdown 全文列表）是 paper 模块 Phase 1 `liter
 
 | # | 标题 | 来源 | 标识符 | 本地路径 |
 |---|------|------|--------|----------|
-| 1 | Attention Is All You Need | arXiv | 2306.12345（arXiv ID / DOI / S2 ID 任一） | ./papers/attention-is-all-you-need.md |
+| 1 | Attention Is All You Need | arXiv | 1706.03762（arXiv ID） | ./papers/attention-is-all-you-need.md |
 | 2 | … | OpenAlex | DOI:10.xxxx/… | ./papers/….md |
 ```
 
 - 已下载全文的条目必须给 `本地路径`（指向 `download_paper.py` 产出的 .md）；只拿到摘要的条目本地路径留空，并在来源列注明「仅摘要」。
+- 摘要只能用于筛选或说明摘要可见信息；无法定位全文的方法、结果或引文不要写成已核实的证据。
 - 该清单直接作为 `literature_strategist_agent`（见 `../agents/literature_strategist_agent.md`）的输入语料，或作为 pipeline Stage 1 → Stage 2 的交接产物（见 [`pipeline.md`](pipeline.md) Stage 1 输出约定）。

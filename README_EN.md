@@ -35,7 +35,7 @@ cp -r /path/to/liuxiang ~/.zcode/skills/liuxiang
 npx skills add Kirky-X/liuxiang --agent claude-code -y
 ```
 
-Dependencies: Python 3.8+ with `requests defusedxml beautifulsoup4 lxml pdfminer.six pymupdf` (a `pip install` away; the search APIs are free and keyless); `pypandoc-binary` (Pandoc) is an optional dependency for the lossless LaTeX path.
+Dependencies: Python 3.11+ with `requests defusedxml beautifulsoup4 lxml pdfminer.six pymupdf` (a `pip install` away; most search sources work without a key; CORE requires an API key); `pypandoc-binary` (Pandoc) is an optional dependency for the lossless LaTeX path.
 
 ## 🚀 Quick Start
 
