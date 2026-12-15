@@ -1,6 +1,6 @@
 ---
 name: liuxiang
-description: "学术研究全流程套件。四个模块：search（论文搜索与下载，脚本驱动，默认）、paper（12-agent 论文写作，11 模式，6 论文类型，5 引用格式，双语摘要，LaTeX/DOCX/PDF 输出）、reviewer（7-agent 多视角同行评审，6 模式，可选检索增强）、pipeline（端到端 10 阶段流水线：研究→写作→诚信审查→同行评审→修订→定稿，含脚本化阶段门禁与 Material Passport 续跑）。触发：搜论文/找论文/下载论文/arXiv/DOI/写论文/评审论文/peer review/学术流水线。边界：整理已有文献为学习笔记→cangjie；写论文所需的综述章节归本 skill。$ARGUMENTS[0] 选模块，无参默认走 search 模块。"
+description: "学术研究：search（明确搜索、下载论文或核查引用时使用）、paper（12-agent 论文写作，11 模式，6 论文类型，5 引用格式，含综述章节）、reviewer（7-agent 多视角同行评审，6 模式）、pipeline（端到端 10 阶段流水线，含门禁与 Material Passport 续跑）。只提炼已有材料为笔记或产品选型报告→cangjie；只转换本地文档或修复格式→lizhu。无参、出现 DOI/arXiv 或文件名不触发联网。"
 metadata:
   version: "0.1.9"
   author: "Kirky-X"
@@ -14,12 +14,16 @@ metadata:
 
 | 模块 | 功能 | 实现 | 流程文档 |
 | ---- | ---- | ---- | -------- |
-| **search**（默认） | 论文搜索与下载转 Markdown | 脚本驱动（Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE 多源 + ChinaXiv 下载 + OpenCitations 引用图谱） | [`reference/search.md`](reference/search.md) |
+| **search** | 论文搜索与下载转 Markdown | 脚本驱动（Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE 多源 + ChinaXiv 下载 + OpenCitations 引用图谱） | [`reference/search.md`](reference/search.md) |
 | **paper** | 12-agent 论文写作（full/plan/outline-only/revision/revision-coach/abstract-only/lit-review/format-convert/citation-check/disclosure/rebuttal-audit） | 多 agent | [`reference/paper.md`](reference/paper.md) |
 | **reviewer** | 7-agent 多视角同行评审（full/re-review/quick/methodology-focus/guided/calibration，full 可选检索增强） | 多 agent | [`reference/reviewer.md`](reference/reviewer.md) |
 | **pipeline** | 端到端 10 阶段流水线编排（研究→写作→诚信审查→评审→修订→定稿，脚本化阶段门禁 + passport 续跑） | orchestrator 调度 paper/reviewer | [`reference/pipeline.md`](reference/pipeline.md) |
 
 ## 模块路由
+
+先看最终交付物：撰写论文综述章节用 `paper lit-review`，审读论文给评审意见用 `reviewer`。已有材料的笔记、综述论文总结或产品选型报告归 `cangjie`；独立的 PDF 原样转 Markdown 归 `lizhu`。正在执行学术流程或明确点名本转换器时，本模块可直接使用 `pdf2md.py`，不重复转换。
+
+无参数且上下文没有明确目标时只列模块；裸 DOI、arXiv 编号、文件名都不是检索指令。只说“做个文献综述”或“整理 PDF”且用途不明时，先区分交付物。限定“只用附件”时，写作和评审均不联网、不下载、不上传；证据不足标明限制。只有明确要求补查才向外部服务传送必要的公开检索词或标识符，不发送未公开稿件或凭证。
 
 解析 `$ARGUMENTS[0]`：
 
@@ -55,7 +59,7 @@ python3 scripts/search_papers.py "<关键词或标题>" --source multi --limit 2
 # 2. 下载一篇论文并转成 Markdown（arXiv ID / DOI / S2 ID / ChinaXiv / PDF 链接均可）
 python3 scripts/download_paper.py "2306.12345" -o paper.md
 
-# 3. 本地 PDF 转 Markdown
+# 3. 学术流程内本地 PDF 转 Markdown，不从文件名推断 arXiv 编号
 python3 scripts/pdf2md.py <pdf文件路径> -o output.md
 
 # 4. 引用关系查询（citation-check / reviewer 证据核验）
@@ -65,5 +69,7 @@ python3 scripts/citation_graph.py "<DOI>" --direction citations
 要点：只有开放获取论文能下载全文，拿不到全文时把搜索返回的摘要整理给用户，不要编造结果；搜索结果列表要清晰展示给用户，并提示可以说"下载第 N 篇"。质量门禁脚本（`check_pipeline_integrity.py` / `check_latex.py` / `passport_tool.py` / `check_inventory.py`）见 pipeline/paper 模块文档。
 
 ### 与其他模块的衔接
+
+独立检索不自动进入下载、写作或评审。需交给 `cangjie` 时只传标题、已知来源、可用正文或产物路径、页码及缺失范围，区分题录、摘要、全文。
 
 search 产物（Markdown 全文清单，每篇含标题/来源/本地路径）是 paper 模块 Phase 1 `literature_strategist_agent` 与 pipeline 模块 Stage 1 的输入语料，交接格式见 [`reference/search.md`](reference/search.md) §「与其他模块的衔接」。

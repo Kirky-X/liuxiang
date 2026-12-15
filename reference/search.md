@@ -11,13 +11,15 @@
 
 ### 环境准备
 
-首次使用前确认依赖已安装：
+只在请求明确需要检索、下载或核验引用时调用相应的网络接口；仅检索不下载。已提供语料、只要求本地处理时，直接使用现有正文，必要时用接口三的本地路径，不查 DOI、不取 URL、不安装依赖。
+
+联网接口首次使用前确认依赖已安装；如需安装，请使用已授权的隔离环境：
 
 ```bash
-pip install requests defusedxml pymupdf --break-system-packages -q
+python3 -m pip install requests defusedxml pymupdf
 ```
 
-这些脚本需要访问外网（`api.semanticscholar.org` / `api.openalex.org` / `api.crossref.org` / `eutils.ncbi.nlm.nih.gov` / `export.arxiv.org` / `arxiv.org` / `dblp.org` / `www.ebi.ac.uk` / `api.core.ac.uk` / `api.openaire.eu` / `api.unpaywall.org` / `chinaxiv.org` / `opencitations.net`）。如果当前环境的网络策略不允许访问这些域名（`bash` 报 `host_not_allowed` 或类似拒绝信息），先告知用户，并建议其在允许联网的环境（本地终端 / Claude Code）中运行——不要假装成功或编造结果。
+接口一、二、四及接口三的 URL 输入需要访问外网（`api.semanticscholar.org` / `api.openalex.org` / `api.crossref.org` / `eutils.ncbi.nlm.nih.gov` / `export.arxiv.org` / `arxiv.org` / `dblp.org` / `www.ebi.ac.uk` / `api.core.ac.uk` / `api.openaire.eu` / `api.unpaywall.org` / `chinaxiv.org` / `opencitations.net`）。如果当前环境的网络策略不允许访问这些域名（`bash` 报 `host_not_allowed` 或类似拒绝信息），先告知用户，并建议其在允许联网的环境（本地终端 / Claude Code）中运行——不要假装成功或编造结果。
 
 search / download / citation_graph 三个脚本内置了瞬时错误重试（429/5xx 自动重试2次，指数退避），单次失败不代表真的不可用，可以先重跑一次。
 
@@ -88,7 +90,7 @@ python3 scripts/pdf2md.py paper.pdf <paper_id> --output paper.md
 
 ### 接口三：本地 PDF 转 Markdown
 
-将本地 PDF 文件转换为 Markdown，支持图片提取。适用于用户有自己的 PDF 论文需要转换的场景。
+在学术流程中转换 PDF，支持图片提取。已有可用正文就不重复提取。独立的文档数字化默认由 `lizhu` 处理。
 
 ```bash
 python scripts/pdf2md.py <pdf文件路径或URL> [paper_id] [--output output.md]
@@ -96,13 +98,13 @@ python scripts/pdf2md.py <pdf文件路径或URL> [paper_id] [--output output.md]
 
 - 转换本地 PDF：`python scripts/pdf2md.py ~/papers/attention.pdf -o attention.md`
 - 转换 URL PDF：`python scripts/pdf2md.py https://arxiv.org/pdf/2306.12345 2306.12345 -o paper.md`
-- `paper_id` 可选，未提供时从文件名自动推导
+- `paper_id` 可选；省略时本地输入只记文件名，不猜 arXiv ID。仅显式给出格式匹配的 arXiv 编号才生成对应链接（不等于已联网验证），其他编号仅作标签。
 - 图片提取到输出文件同级的 `images/` 目录，Markdown 中以相对路径引用
 - 转换后端优先级：pandoc（含 `--extract-media`）→ pymupdf（文本+图片）→ pdfminer.six → pdftotext → 原始文本
 
 **重要限制**：只有"开放获取"（open access）的论文才能下载全文。如果一篇论文没有免费 PDF（比如很多期刊付费墙文章），脚本会报错并说明原因——这种情况下可以把接口一返回的摘要信息直接整理给用户，不要假装下载成功。ChinaXiv 条目若无挂载全文（或站点维护/反爬拦截），脚本同样显性报错——此时只有元数据与摘要可用，把摘要整理给用户，不要编造全文。
 
-下载完成后用 `present_files` 把生成的 `.md` 文件交给用户，不要只在对话里贴一遍全文。
+下载或转换完成后交付生成的 `.md` 文件或用户能访问的产物路径，不把摘要标为全文。
 
 ### 接口四：引用关系查询（OpenCitations 引用图谱）
 

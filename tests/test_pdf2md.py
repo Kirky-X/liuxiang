@@ -11,6 +11,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -101,6 +102,57 @@ class TestBuildMarkdown(unittest.TestCase):
         self.assertIn('source_url: "https://arxiv.org/abs/2605.28042"', md)
         self.assertIn('conversion: "pdf"', md)
         self.assertTrue(md.endswith("BODY"))
+
+    def test_non_arxiv_identifiers_are_not_arxiv_sources(self):
+        for identifier in ("meeting-notes", "10.1234/example", "202410.00098"):
+            md = pdf2md.build_markdown(identifier, "content")
+            self.assertIn(f'paper_id: "{identifier}"', md)
+            self.assertNotIn("arxiv_id:", md)
+            self.assertNotIn("source_url:", md)
+
+    def test_explicit_legacy_id_keeps_the_source(self):
+        md = pdf2md.build_markdown("arXiv:hep-th/9901001v2", "content")
+        self.assertIn('source_url: "https://arxiv.org/abs/hep-th/9901001v2"', md)
+
+    def test_local_cli_never_guesses_source_or_downloads(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("meeting.pdf", "2605.28042.pdf", "http-notes.pdf"):
+                path = Path(d, name)
+                path.touch()
+                output = Path(d, "output.md")
+                argv = [SCRIPT, str(path), "-o", str(output)]
+                with mock.patch.object(sys, "argv", argv), \
+                     mock.patch.object(pdf2md, "convert_with_pandoc", return_value="Text"), \
+                     mock.patch.object(pdf2md, "download_pdf") as fetch:
+                    pdf2md.main()
+                fetch.assert_not_called()
+                md = output.read_text(encoding="utf-8")
+                self.assertIn(f'source_file: "{name}"', md)
+                self.assertNotIn("arxiv.org", md)
+                self.assertNotIn("arxiv_id:", md)
+                self.assertNotIn(d, md)
+
+    def test_relative_local_filename_starting_http_is_not_a_url(self):
+        with mock.patch.object(Path, "exists", return_value=True), \
+             mock.patch.object(pdf2md, "convert_with_pandoc", return_value="Text"), \
+             mock.patch.object(pdf2md, "download_pdf") as fetch:
+            md = pdf2md.convert("http-notes.pdf")
+        fetch.assert_not_called()
+        self.assertIn('source_file: "http-notes.pdf"', md)
+
+    def test_explicit_url_is_fetched_once_without_logging_query_or_guessing_id(self):
+        # Model a signed URL without using a live network service.
+        source = "https://example.invalid/paper.pdf?ticket=fixture"
+        with (
+            mock.patch.object(pdf2md, "download_pdf", side_effect=lambda _, p: p.touch()) as fetch,
+            mock.patch.object(pdf2md, "convert_with_pandoc", return_value="Text"),
+            mock.patch("builtins.print") as log,
+        ):
+            md = pdf2md.convert(source)
+        fetch.assert_called_once()
+        self.assertNotIn("ticket=", str(log.call_args_list))
+        self.assertNotIn("ticket=", md)
+        self.assertNotIn("arxiv.org", md)
 
 
 class TestDownloadPdfSchemeGuard(unittest.TestCase):

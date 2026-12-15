@@ -8,18 +8,18 @@
 
 ## ✨ 功能特性
 
-**四个模块**（`$ARGUMENTS[0]` 选模块，无参默认 search）：
+**四个模块**（`$ARGUMENTS[0]` 选模块，无参数且目标不明时只列模块，明确检索意图时可省略 search）：
 
 | 模块 | 功能 | 实测规模 |
 | ---- | ---- | ---- |
-| **search**（默认） | 论文搜索与下载转 Markdown，脚本驱动 | 9 个数据源：Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE，`--source multi` 聚合去重，多源自动降级；ChinaXiv 下载与 OpenCitations 引用图谱 |
+| **search** | 论文搜索与下载转 Markdown，脚本驱动 | 9 个数据源：Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE，`--source multi` 聚合去重，多源自动降级；ChinaXiv 下载与 OpenCitations 引用图谱 |
 | **paper** | 12-agent 论文写作 | 11 种模式（full / plan / outline / revision / revision-coach / abstract / lit-review / format-convert / citation-check / disclosure / rebuttal-audit）、6 论文类型、5 引用格式、双语摘要，LaTeX/DOCX/PDF 输出 |
 | **reviewer** | 7-agent 多视角同行评审 | 6 种模式（full / re-review / quick / methodology-focus / guided / calibration） |
 | **pipeline** | 端到端 10 阶段流水线 | 研究→写作→诚信审查→评审→修订→定稿，orchestrator 调度 paper/reviewer |
 
 - **无损转换**：下载优先走 arXiv LaTeX 源码路径（tarball → Pandoc，公式保留 `$...$`/`$$...$$`），失败降级 PDF 提取（pymupdf），再降级 arXiv HTML 备用转换器；DOI / S2 ID 自动反查 arXiv 版本
 - **安全加固**：`download_paper.py` 带 SSRF 防护（scheme 白名单 + 拒绝解析到内网/链路本地的目标）与 tar 安全解压（拒绝路径穿越、symlink、非普通文件成员）
-- **修后状态**：SKILL.md 瘦身至 4.6KB，search 详细用法外置 `reference/search.md`；约 140 处悬空引用已处理——90 处改指真实资产，其余 49 处（13 个文件）显式标注「⚠️ 依赖缺失，当前版本未实现」（外部 的 shared 契约、compliance/raise 框架等无等价物），未标注残留为 0
+- **修后状态**：SKILL.md 聚焦模块选择，search 详细用法外置 `reference/search.md`；约 140 处悬空引用已处理——90 处改指真实资产，其余 49 处（13 个文件）显式标注「⚠️ 依赖缺失，当前版本未实现」（外部 shared 契约、compliance/raise 框架等无等价物），未标注残留为 0
 - **search → paper/pipeline 衔接**：search 产物（Markdown 全文清单）是 paper 模块文献策略 agent 与 pipeline Stage 1 的输入语料，交接格式见 `reference/search.md` §「与其他模块的衔接」
 
 ## 📦 安装
@@ -46,10 +46,10 @@ python3 scripts/search_papers.py "large language model reasoning" --source multi
 # 2. 下载一篇论文转 Markdown（arXiv ID / DOI / S2 ID / PDF 链接均可）
 python3 scripts/download_paper.py "1706.03762" -o attention.md
 
-# 3. 本地 PDF 转 Markdown（含图片提取）
+# 3. 学术流程内本地 PDF 转 Markdown（含图片提取；文件名不推断为 arXiv ID）
 python3 scripts/pdf2md.py ~/papers/attention.pdf -o attention.md
 
-# agent 内调用：/liuxiang（默认 search）、/liuxiang paper full、/liuxiang reviewer quick、/liuxiang pipeline
+# agent 内调用：/liuxiang search <检索词>、/liuxiang paper full、/liuxiang reviewer quick、/liuxiang pipeline
 ```
 
 注意：只有开放获取论文能下载全文；拿不到全文时把搜索返回的摘要整理给用户，不编造结果。
@@ -86,7 +86,7 @@ liuxiang/
 
 - **search 模块**：免费公开 API，无 API Key 需求；Semantic Scholar 共享限流池，高频请求可能 429（脚本自动换源）
 - **不触发**：与学术研究无关的写作/检索请求；paper 模块只在明确的论文写作意图时进入
-- **与兄弟 skill 分工**：`cangjie` 做通用内容转化与笔记；`diting` 做通用代码质量审查；liuxiang 的 reviewer 是学术同行评审（多视角评分 + 修订路线图），pipeline 只编排学术生命周期
+- **与兄弟 skill 分工**：独立文档转换归 `lizhu`；`cangjie` 基于现有资料做笔记和产品选型报告；`diting` 做通用代码质量审查；liuxiang 的 reviewer 是学术同行评审（多视角评分 + 修订路线图），pipeline 只编排学术生命周期
 - **已知局限**：详见 `reference/search.md` §「已知局限」；上游机制缺失项均以「⚠️ 依赖缺失」标注（见功能特性）
 
 ## 📄 License 与归属

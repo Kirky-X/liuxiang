@@ -19,6 +19,7 @@ For URLs, downloads PDF first via urllib.
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import subprocess  # nosec B404 - pandoc/pdftotext 转换需要
@@ -26,6 +27,11 @@ import sys
 import tempfile
 import urllib.request
 from pathlib import Path
+
+if __package__:
+    from .paper_ids import ARXIV_ID_RE
+else:
+    from paper_ids import ARXIV_ID_RE
 
 
 def download_pdf(url: str, dest: Path) -> None:
@@ -274,32 +280,39 @@ def add_structure_heuristics(text: str) -> str:
     return "\n".join(output)
 
 
-def build_markdown(paper_id: str, body: str) -> str:
-    frontmatter = f"""---
-arxiv_id: "{paper_id}"
-source_url: "https://arxiv.org/abs/{paper_id}"
-conversion: "pdf"
----
-"""
-    return frontmatter + body
+def build_markdown(paper_id: str | None, body: str, *, source_file: str | None = None) -> str:
+    # A supplied filename is provenance, not a claim that this is an arXiv paper.
+    fields = {}
+    if source_file:
+        fields["source_file"] = source_file
+    if paper_id:
+        match = ARXIV_ID_RE.fullmatch(paper_id)
+        if match:
+            fields["arxiv_id"] = match.group(2)
+            fields["source_url"] = f"https://arxiv.org/abs/{match.group(2)}"
+        else:
+            fields["paper_id"] = paper_id
+    fields["conversion"] = "pdf"
+    lines = [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in fields.items()]
+    return "\n".join(["---", *lines, "---", body])
 
 
-def convert(source: str, paper_id: str, output_path: str | None = None) -> str:
+def convert(source: str, paper_id: str | None = None, output_path: str | None = None) -> str:
+    is_url = source.startswith(("http://", "https://"))
     # 确定输出路径和图片目录
     if output_path:
         out = Path(output_path)
         images_dir = out.parent / "images"
     else:
         out = None
-        images_dir = Path(source).parent / "images" if not source.startswith("http") else None
+        images_dir = Path(source).parent / "images" if not is_url else None
 
     page_images: dict[int, list[str]] = {}
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        pdf_path = Path(tmpdir) / f"{paper_id}.pdf"
-
-        if source.startswith("http"):
-            print(f"Downloading PDF from {source}...")
+        if is_url:
+            pdf_path = Path(tmpdir) / "paper.pdf"
+            print("Downloading supplied PDF...", file=sys.stderr)
             download_pdf(source, pdf_path)
         else:
             pdf_path = Path(source)
@@ -342,7 +355,7 @@ def convert(source: str, paper_id: str, output_path: str | None = None) -> str:
             if img_lines:
                 body += "\n\n## 图片\n\n" + "\n\n".join(img_lines)
 
-        md = build_markdown(paper_id, body)
+        md = build_markdown(paper_id, body, source_file=None if is_url else pdf_path.name)
 
     if out:
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -360,19 +373,11 @@ def main():
     parser = argparse.ArgumentParser(description="Convert PDF to markdown with image extraction")
     parser.add_argument("pdf_source", help="Path to PDF file or URL")
     parser.add_argument("paper_id", nargs="?", default=None,
-                        help="Paper ID (e.g., 2605.28042). Auto-derived from filename if omitted.")
+                        help="Optional explicit paper ID (e.g., 2605.28042); never inferred from a filename.")
     parser.add_argument("--output", "-o", help="Output markdown file path")
     args = parser.parse_args()
 
-    # 如果未提供 paper_id，从文件名推导
-    paper_id = args.paper_id
-    if paper_id is None:
-        if args.pdf_source.startswith("http"):
-            paper_id = "paper"
-        else:
-            paper_id = Path(args.pdf_source).stem
-
-    md = convert(args.pdf_source, paper_id, args.output)
+    md = convert(args.pdf_source, args.paper_id, args.output)
 
     if not args.output:
         print(md)

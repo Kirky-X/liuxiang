@@ -53,6 +53,11 @@ from urllib.parse import urlparse
 import defusedxml.ElementTree as defused_ET
 import requests
 
+if __package__:
+    from .paper_ids import ARXIV_ID_RE
+else:
+    from paper_ids import ARXIV_ID_RE
+
 S2_PAPER_URL = os.environ.get("S2_PAPER_URL", "https://api.semanticscholar.org/graph/v1/paper/{id}")
 S2_FIELDS = "title,authors,year,publicationDate,abstract,externalIds,openAccessPdf,venue"
 ARXIV_PDF_BASE = os.environ.get("ARXIV_PDF_BASE", "https://arxiv.org/pdf")
@@ -67,11 +72,6 @@ UNPAYWALL_EMAIL = os.environ.get("UNPAYWALL_EMAIL", "")
 # 其 DOI 前缀 10.12074 由 ISTIC 注册，Crossref/OpenAlex 结构性不收录，是现有源的唯一盲区。
 CHINAXIV_BASE_URL = os.environ.get("CHINAXIV_BASE_URL", "https://chinaxiv.org")
 
-# 新格式：2306.12345 / 2306.12345v2；旧格式（2007年前）：hep-th/9901001、math.GT/0309136
-ARXIV_ID_RE = re.compile(
-    r"^(arxiv:)?(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[A-Z]{2})?/\d{7}(?:v\d+)?)$",
-    re.IGNORECASE,
-)
 DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$")
 # ChinaXiv ID：YYYYMM.NNNNN（如 202410.00098），可带版本号 v2；与 arXiv 的 4 位月前缀不重叠
 CHINAXIV_ID_RE = re.compile(r"^(chinaxiv:)?(\d{6}\.\d{4,6}(?:[vV]\d+)?)$")

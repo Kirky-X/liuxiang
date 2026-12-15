@@ -195,7 +195,7 @@ Routing into Mode B requires an explicit user signal — a `[direct-mode]` prefi
 
 ## Retrieval-Augmented Review (opt-in, v0.1)
 
-`full` 模式可在评审前按 [`../references/review_retrieval_protocol.md`](../references/review_retrieval_protocol.md) 执行两步检索增强：评审员提出 ≤6 个背景核验问题 → `scripts/search_papers.py` / `scripts/citation_graph.py` 检索证据（确定性脚本，不走模型）→ Evidence Dossier 注入 Phase 1 后带证据评审。检索失败回退单轮评审并在 Limitations 声明。参与提问的 agent：`field_analyst`（主）+ `methodology_reviewer` + `domain_reviewer`（辅）。
+仅在明确要求外部核验时，`full` 模式可在评审前按 [`../references/review_retrieval_protocol.md`](../references/review_retrieval_protocol.md) 执行两步检索增强：评审员提出 ≤6 个背景核验问题 → `scripts/search_papers.py` / `scripts/citation_graph.py` 检索证据（确定性脚本，不走模型）→ Evidence Dossier 注入 Phase 1 后带证据评审。检索失败回退单轮评审并在 Limitations 声明。参与提问的 agent：`field_analyst`（主）+ `methodology_reviewer` + `domain_reviewer`（辅）。
 
 ---
 

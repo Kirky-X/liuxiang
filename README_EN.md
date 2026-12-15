@@ -8,18 +8,18 @@ English | [中文](README.md)
 
 ## ✨ Features
 
-**Four modules** (`$ARGUMENTS[0]` selects; defaults to search):
+**Four modules** (`$ARGUMENTS[0]` selects; list choices when intent is unclear and omit search only for explicit retrieval requests):
 
 | Module | Description | Measured scale |
 | ------ | ----------- | -------------- |
-| **search** (default) | Paper search & download to Markdown, script-driven | 9 sources: Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE; `--source multi` aggregates with dedup; automatic multi-source fallback; ChinaXiv download & OpenCitations citation graph |
+| **search** | Paper search & download to Markdown, script-driven | 9 sources: Semantic Scholar / OpenAlex / arXiv / DBLP / Europe PMC / Crossref / PubMed / CORE / OpenAIRE; `--source multi` aggregates with dedup; automatic multi-source fallback; ChinaXiv download & OpenCitations citation graph |
 | **paper** | 12-agent paper writing | 11 modes (full / plan / outline / revision / revision-coach / abstract / lit-review / format-convert / citation-check / disclosure / rebuttal-audit), 6 paper types, 5 citation formats, bilingual abstract, LaTeX/DOCX/PDF output |
 | **reviewer** | 7-agent multi-perspective peer review | 6 modes (full / re-review / quick / methodology-focus / guided / calibration) |
 | **pipeline** | End-to-end 10-stage pipeline | research → writing → integrity review → review → revision → finalization; an orchestrator drives paper/reviewer |
 
 - **Lossless conversion**: download prefers the arXiv LaTeX source path (tarball → Pandoc, math preserved as `$...$`/`$$...$$`), falls back to PDF extraction (pymupdf), then to the arXiv HTML converter; DOI / S2 IDs are auto-resolved to arXiv versions.
 - **Hardened**: `download_paper.py` has SSRF protection (scheme whitelist + rejection of targets resolving to local/link-local addresses) and tar-safe extraction (rejects path traversal, symlinks, and non-regular-file members).
-- **Post-fix state**: SKILL.md slimmed to 4.6KB with search usage externalized to `reference/search.md`; ~140 dangling references resolved — 90 repointed to real assets, the remaining 49 (13 files) explicitly marked "⚠️ 依赖缺失，当前版本未实现" (upstream ARS shared contracts and compliance/raise frameworks have no equivalent here), zero unmarked leftovers.
+- **Post-fix state**: SKILL.md focuses on routing, with search usage externalized to `reference/search.md`; ~140 dangling references resolved — 90 repointed to real assets, the remaining 49 (13 files) explicitly marked "⚠️ 依赖缺失，当前版本未实现" (upstream ARS shared contracts and compliance/raise frameworks have no equivalent here), zero unmarked leftovers.
 - **search → paper/pipeline handoff**: search output (a Markdown full-text list) is the input corpus for paper's literature strategist agent and pipeline Stage 1; the handoff format is in `reference/search.md` § "与其他模块的衔接".
 
 ## 📦 Installation
@@ -46,10 +46,10 @@ python3 scripts/search_papers.py "large language model reasoning" --source multi
 # 2. Download a paper as Markdown (arXiv ID / DOI / S2 ID / PDF URL all accepted)
 python3 scripts/download_paper.py "1706.03762" -o attention.md
 
-# 3. Convert a local PDF to Markdown (with image extraction)
+# 3. Convert a local PDF within the research workflow; filenames are not arXiv IDs
 python3 scripts/pdf2md.py ~/papers/attention.pdf -o attention.md
 
-# In-agent: /liuxiang (defaults to search), /liuxiang paper full, /liuxiang reviewer quick, /liuxiang pipeline
+# In-agent: /liuxiang search <query>, /liuxiang paper full, /liuxiang reviewer quick, /liuxiang pipeline
 ```
 
 Note: only open-access papers can be downloaded in full text; when full text is unavailable, present the abstracts returned by search instead of fabricating results.
@@ -86,7 +86,7 @@ liuxiang/
 
 - **search module**: free public APIs, no API key needed; Semantic Scholar uses a shared rate-limit pool and may return 429 under heavy use (the script switches sources automatically).
 - **Does not trigger**: writing or search requests unrelated to academic research; the paper module enters only on explicit paper-writing intent.
-- **Sibling skills**: `cangjie` handles general content transformation and notes; `diting` handles general code quality review; liuxiang's reviewer is academic peer review (multi-perspective scoring + revision roadmap), and pipeline orchestrates only the academic lifecycle.
+- **Sibling skills**: `lizhu` handles standalone conversion; `cangjie` turns supplied sources into notes and product evidence reports; `diting` handles general code quality review; liuxiang's reviewer is academic peer review (multi-perspective scoring + revision roadmap), and pipeline orchestrates only the academic lifecycle.
 - **Known limitations**: see `reference/search.md` § "已知局限"; upstream mechanisms that are missing are all marked "⚠️ 依赖缺失" (see Features).
 
 ## 📄 License & Attribution
