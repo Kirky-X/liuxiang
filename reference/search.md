@@ -158,6 +158,6 @@ search 模块的产物（Markdown 全文列表）是 paper 模块 Phase 1 `liter
 | 2 | … | OpenAlex | DOI:10.xxxx/… | ./papers/….md |
 ```
 
-- 已下载全文的条目必须给 `本地路径`（指向 `download_paper.py` 产出的 .md）；只拿到摘要的条目本地路径留空，并在来源列注明「仅摘要」。
+- 已下载全文的条目必须给 `本地路径`（可用绝对路径；相对路径以文献清单文件所在目录为基准）（指向 `download_paper.py` 产出的 .md）；只拿到摘要的条目本地路径留空，并在来源列注明「仅摘要」。
 - 摘要只能用于筛选或说明摘要可见信息；无法定位全文的方法、结果或引文不要写成已核实的证据。
 - 该清单直接作为 `literature_strategist_agent`（见 `../agents/literature_strategist_agent.md`）的输入语料，或作为 pipeline Stage 1 → Stage 2 的交接产物（见 [`pipeline.md`](pipeline.md) Stage 1 输出约定）。

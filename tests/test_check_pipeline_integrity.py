@@ -72,6 +72,17 @@ class TestLiteratureCorpus(unittest.TestCase):
             os.unlink(path)
         self.assertFalse(result["pass"])
 
+    def test_check_paths_resolves_relative_to_corpus_not_process(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "papers"))
+            with open(os.path.join(folder, "papers", "attention.md"), "w", encoding="utf-8") as f:
+                f.write("# Corpus fixture")
+            corpus = os.path.join(folder, "corpus.md")
+            with open(corpus, "w", encoding="utf-8") as f:
+                f.write(self.CORPUS)
+            result = cpi.check_literature_corpus(corpus, check_paths=True)
+        self.assertTrue(result["pass"], result["errors"])
+
     def test_check_paths_flags_missing_file(self):
         path = write_tmp(self.CORPUS)
         try:

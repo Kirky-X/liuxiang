@@ -115,8 +115,12 @@ def check_literature_corpus(path: str, check_paths: bool) -> dict:
             downloaded += 1
             if "仅摘要" in (cells.get("来源") or ""):
                 warnings.append(f"第 {i} 行来源标注「仅摘要」却填了真实路径，两者矛盾")
-            elif check_paths and not os.path.isfile(local):
-                errors.append(f"第 {i} 行本地路径不存在: {local}")
+            elif check_paths:
+                target = os.path.expanduser(local)
+                if not os.path.isabs(target):
+                    target = os.path.join(os.path.dirname(os.path.abspath(path)), target)
+                if not os.path.isfile(target):
+                    errors.append(f"第 {i} 行本地路径不存在: {local}（解析为 {target}）")
     return {
         "artifact": "literature-corpus",
         "pass": not errors,

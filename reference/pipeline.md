@@ -136,7 +136,7 @@ python3 scripts/download_paper.py "<arXiv ID 或 DOI>" -o papers/<slug>.md
 | 2 | …    | OpenAlex | DOI:10.xxxx/… | （仅摘要） |
 ```
 
-- 已下载全文的条目必须给 `本地路径`（指向 `download_paper.py` 产出的 `.md`）；只拿到摘要的条目路径留空并注明「仅摘要」。
+- 已下载全文的条目必须给 `本地路径`（可用绝对路径；相对路径以文献清单文件所在目录为基准）（指向 `download_paper.py` 产出的 `.md`）；只拿到摘要的条目路径留空并注明「仅摘要」。
 - 该清单是 Stage 1 → Stage 2 的正式交接产物，Stage 2 intake 依据它跳过重复检索（见 [`paper.md`](paper.md) § "Handoff Protocol"）。
 
 **Parallelization opportunity (v3.3)**: Within Stage 2, the paper 模块's Phase 1 (literature_strategist_agent) and the `visualization_agent` can operate in parallel after Phase 2 (structure_architect_agent) completes the outline. Specifically:
