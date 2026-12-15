@@ -2,7 +2,7 @@
   "name": "liuxiang",
   "description": "学术研究：search（明确搜索、下载论文或核查引用时使用）、paper（12-agent 论文写作，11 模式，6 论文类型，5 引用格式，含综述章节）、reviewer（7-agent 多视角同行评审，6 模式）、pipeline（端到端 10 阶段流水线，含门禁与 Material Passport 续跑）。只提炼已有材料为笔记或产品选型报告→cangjie；只转换本地文档或修复格式→lizhu。无参、出现 DOI/arXiv 或文件名不触发联网。",
   "license": "MIT",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "author": "Kirky-X",
   "repo": "https://github.com/Kirky-X/liuxiang",
   "homepage": "https://github.com/Kirky-X/liuxiang",
