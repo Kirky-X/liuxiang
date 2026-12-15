@@ -36,7 +36,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import defusedxml.ElementTree as defused_ET
 import requests
@@ -703,7 +703,7 @@ def run_search(query: str, limit: int, mode: str, source: str, audit: dict | Non
     attempts, per_source = [], {}
     if audit is not None:
         audit.update({"query": query, "mode": mode, "source_policy": source, "limit": limit,
-                      "searched_at_utc": datetime.now(timezone.utc).isoformat(), "providers": attempts,
+                      "searched_at_utc": datetime.now(UTC).isoformat(), "providers": attempts,
                       "dedup_method": "identifier priority then normalized title" if source == "multi" else None,
                       "returned_records": 0})
     for key in keys:
